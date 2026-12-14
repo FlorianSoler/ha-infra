@@ -49,8 +49,8 @@ class PcRemoteData:
         self.external_power: float | None = None
         if self.power_sensor:
             entry.async_on_unload(
-                hass.bus.async_listen(
-                    "state_changed",
+                hass.bus.async_listen_exact(
+                    self.power_sensor,
                     self._handle_power_state,
                 )
             )
@@ -62,8 +62,6 @@ class PcRemoteData:
                     pass
 
     def _handle_power_state(self, event: Any) -> None:
-        if event.data.get("entity_id") != self.power_sensor:
-            return
         new_state = event.data.get("new_state")
         if new_state is None or new_state.state in ("unknown", "unavailable"):
             self.external_power = None

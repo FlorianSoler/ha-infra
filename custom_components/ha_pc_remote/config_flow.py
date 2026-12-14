@@ -69,10 +69,9 @@ def _base_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             vol.Optional(
                 CONF_POWER_SENSOR, default=defaults.get(CONF_POWER_SENSOR)
             ): selector.EntitySelector(
-                selector.EntitySelectorConfig(
-                    domain=["sensor"],
-                    device_class=["power"],
-                )
+                # Pas de filtre device_class : la prise connectée / le capteur
+                # de template peuvent ne pas être classés "power".
+                selector.EntitySelectorConfig(domain=["sensor"])
             ),
         }
     )
@@ -163,9 +162,7 @@ class PcRemoteOptionsFlow(OptionsFlow):
                     CONF_POWER_SENSOR,
                     default=current.get(CONF_POWER_SENSOR),
                 ): selector.EntitySelector(
-                    selector.EntitySelectorConfig(
-                        domain=["sensor"], device_class=["power"]
-                    )
+                    selector.EntitySelectorConfig(domain=["sensor"])
                 ),
             }
         )

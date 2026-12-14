@@ -7,9 +7,11 @@ import socket
 import struct
 from typing import Any
 
-import asyncssh
-
 from .const import CMD_SHUTDOWN, CMD_STATUS
+
+# NB : asyncssh est importé paresseusement dans run_command() pour que le
+# package (et donc le config flow) se charge même avant l'installation de la
+# dépendance déclarée dans manifest.json.
 
 
 def _mac_to_bytes(mac: str) -> bytes:
@@ -95,6 +97,8 @@ async def run_command(
     Lève SSHError en cas d'échec. N'utilise pas de known_hosts (réseau local
     de confiance) — voir README pour durcir avec une known_hosts si souhaité.
     """
+    import asyncssh
+
     client_kwargs: dict[str, Any] = {
         "host": host,
         "port": port,
