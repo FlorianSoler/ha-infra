@@ -1,0 +1,14 @@
+# Clés SSH privées — JAMAIS dans git
+keys/*
+!keys/.gitkeep
+
+# Fichiers HA sensibles
+ha/secrets.yaml
+ha/*.db
+ha/.storage/
+ha/deps/
+ha/tts/
+
+# Python
+__pycache__/
+*.pyc

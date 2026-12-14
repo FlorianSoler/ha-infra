@@ -1,0 +1,51 @@
+{
+    "config": {
+        "step": {
+            "user": {
+                "title": "Add a PC",
+                "description": "Control a Linux PC via Wake-on-LAN and SSH (restricted ha-ctl account).",
+                "data": {
+                    "name": "PC name",
+                    "host": "IP address or hostname",
+                    "mac": "MAC address (Wake-on-LAN)",
+                    "ssh_user": "SSH user",
+                    "ssh_port": "SSH port",
+                    "ssh_key": "Private SSH key (path inside HA config, e.g. keys/pc1_ed25519)",
+                    "scan_interval": "Metrics polling interval (seconds)",
+                    "power_sensor": "Power sensor (optional: smart plug)"
+                }
+            },
+            "reconfigure": {
+                "title": "Reconfigure the PC",
+                "data": {
+                    "name": "PC name",
+                    "host": "IP address or hostname",
+                    "mac": "MAC address (Wake-on-LAN)",
+                    "ssh_user": "SSH user",
+                    "ssh_port": "SSH port",
+                    "ssh_key": "Private SSH key (path inside HA config)",
+                    "scan_interval": "Metrics polling interval (seconds)",
+                    "power_sensor": "Power sensor (optional: smart plug)"
+                }
+            }
+        },
+        "error": {
+            "invalid_mac": "Invalid MAC address (expected format: AA:BB:CC:DD:EE:FF).",
+            "key_not_found": "Key file not found in the HA config. Copy the private key and check the path."
+        },
+        "abort": {
+            "already_configured": "This PC (same IP and MAC) is already configured."
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "PC options",
+                "data": {
+                    "scan_interval": "Metrics polling interval (seconds)",
+                    "power_sensor": "Power sensor (smart plug)"
+                }
+            }
+        }
+    }
+}

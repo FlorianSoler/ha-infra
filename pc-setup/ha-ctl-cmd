@@ -1,0 +1,40 @@
+#!/bin/sh
+# ha-ctl-cmd — wrapper de commandes forcé pour le compte restreint "ha-ctl".
+#
+# Ce script est référencé par la clé SSH de Home Assistant via l'option
+# command= dans authorized_keys. Il n'accepte QUE deux commandes :
+#   - status    : renvoie un JSON de métriques (lecture seule)
+#   - shutdown  : éteint la machine via sudo (commande exacte autorisé par sudoers)
+#
+# Toute autre entrée est refusée et journalisée. Ne pas modifier sans reversee.
+# Fichier propriété de root:root, mode 755 (l'utilisateur ha-ctl ne peut pas l'écrire).
+
+set -u
+
+LOG_IDENT="ha-ctl-cmd"
+
+log() {
+    logger -t "$LOG_IDENT" -- "$*" 2>/dev/null || true
+}
+
+# Commande demandée par le client SSH (définie par sshd via command= forcé)
+original="${SSH_ORIGINAL_COMMAND-}"
+
+# Normalisation : suppression des espaces en début/fin
+cmd="$(printf '%s' "$original" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+
+case "$cmd" in
+    status)
+        log "status demandé"
+        exec /usr/local/lib/ha-ctl/status.py
+        ;;
+    shutdown)
+        log "shutdown demandé — exécution de /usr/sbin/shutdown -h now"
+        exec /usr/bin/sudo /usr/sbin/shutdown -h now
+        ;;
+    *)
+        log "REFUS : commande non autorisée -> [$original]"
+        echo "ha-ctl: commande non autorisée" >&2
+        exit 1
+        ;;
+esac
