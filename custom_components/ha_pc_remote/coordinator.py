@@ -39,7 +39,9 @@ class PcRemoteData:
         self.host: str = data[CONF_HOST]
         self.mac: str = data[CONF_MAC]
         self.ssh_user: str = data[CONF_SSH_USER]
-        self.ssh_port: int = data[CONF_SSH_PORT]
+        # int() : tolère un port stocké en float (ex. 22.0) — sinon
+        # configuration_url (yarl) rejette ':22.0' et l'ajout d'entité échoue.
+        self.ssh_port: int = int(data[CONF_SSH_PORT])
         self.ssh_key: str = hass.config.path(data[CONF_SSH_KEY])
         self.power_sensor: str | None = data.get(CONF_POWER_SENSOR)
 

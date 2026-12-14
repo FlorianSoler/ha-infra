@@ -84,6 +84,10 @@ class SSHError(Exception):
     """Erreur d'exécution SSH."""
 
 
+class SSHDisconnect(SSHError):
+    """Connexion SSH perdue ou timeout (souvent : la machine s'éteint)."""
+
+
 async def run_command(
     host: str,
     port: int,
@@ -113,9 +117,14 @@ async def run_command(
                 conn.run(command, check=False), timeout=timeout
             )
     except asyncio.TimeoutError as err:
-        raise SSHError(f"Timeout SSH vers {host}") from err
+        raise SSHDisconnect(f"Timeout SSH vers {host}") from err
+    except (asyncssh.ConnectionLost, asyncssh.DisconnectError) as err:
+        raise SSHDisconnect(f"Connexion SSH perdue vers {host} : {err}") from err
     except asyncssh.Error as err:
         raise SSHError(f"Erreur SSH vers {host} : {err}") from err
+    except OSError as err:
+        # ex. ConnectionRefusedError : hôte joignable mais sshd absent/fermé
+        raise SSHError(f"Erreur réseau vers {host} : {err}") from err
 
     if result.exit_status not in (0, None):
         raise SSHError(
@@ -137,11 +146,14 @@ async def get_status(host: str, port: int, user: str, key_path: str) -> dict:
 
 
 async def shutdown(host: str, port: int, user: str, key_path: str) -> None:
-    """Déclenche l'extinction via le compte restreint."""
-    # shutdown éteint la machine ; la connexion SSH peut se couper avant la
-    # réponse, on tolère donc une erreur de fin de connexion.
+    """Déclenche l'extinction via le compte restreint.
+
+    Ne tolère que la coupure de connexion liée à l'extinction de la machine
+    (SSHDisconnect). Les vrais échecs (authentification, sudo refusé, exit ≠ 0)
+    sont remontés pour être visibles dans les logs HA au lieu d'un échec muet.
+    """
     try:
         await run_command(host, port, user, key_path, CMD_SHUTDOWN, timeout=10)
-    except SSHError:
-        # La machine s'éteint : absence de réponse normale.
+    except SSHDisconnect:
+        # La machine s'éteint : la connexion SSH peut couper avant la réponse.
         pass
