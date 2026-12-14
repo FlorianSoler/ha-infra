@@ -31,6 +31,15 @@ MAC_RE = re.compile(r"^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$")
 
 def _base_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
     defaults = defaults or {}
+    # Ne poser un défaut que s'il est non vide : probatio VALIDE la valeur
+    # par défaut, et EntitySelector(None) lève
+    # "Entity None is neither a valid entity ID nor a valid UUID".
+    power_default = defaults.get(CONF_POWER_SENSOR)
+    power_marker = (
+        vol.Optional(CONF_POWER_SENSOR, default=power_default)
+        if power_default
+        else vol.Optional(CONF_POWER_SENSOR)
+    )
     return vol.Schema(
         {
             vol.Optional(
@@ -64,9 +73,7 @@ def _base_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                     mode=selector.NumberSelectorMode.BOX,
                 )
             ),
-            vol.Optional(
-                CONF_POWER_SENSOR, default=defaults.get(CONF_POWER_SENSOR)
-            ): selector.EntitySelector(
+            power_marker: selector.EntitySelector(
                 # Pas de filtre device_class : la prise connectée / le capteur
                 # de template peuvent ne pas être classés "power".
                 selector.EntitySelectorConfig(domain=["sensor"])
@@ -145,6 +152,12 @@ class PcRemoteOptionsFlow(OptionsFlow):
             return self.async_create_entry(title="", data=user_input)
 
         current = {**self._entry.data, **self._entry.options}
+        power_default = current.get(CONF_POWER_SENSOR)
+        power_marker = (
+            vol.Optional(CONF_POWER_SENSOR, default=power_default)
+            if power_default
+            else vol.Optional(CONF_POWER_SENSOR)
+        )
         schema = vol.Schema(
             {
                 vol.Optional(
@@ -156,10 +169,7 @@ class PcRemoteOptionsFlow(OptionsFlow):
                         mode=selector.NumberSelectorMode.BOX,
                     )
                 ),
-                vol.Optional(
-                    CONF_POWER_SENSOR,
-                    default=current.get(CONF_POWER_SENSOR),
-                ): selector.EntitySelector(
+                power_marker: selector.EntitySelector(
                     selector.EntitySelectorConfig(domain=["sensor"])
                 ),
             }
