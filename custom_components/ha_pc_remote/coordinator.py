@@ -8,6 +8,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import (
@@ -48,8 +49,11 @@ class PcRemoteData:
         # Puissance externe (prise connectée) mise à jour par listener
         self.external_power: float | None = None
         if self.power_sensor:
+            # async_track_state_change_event : routage efficace par entity_id
+            # (l'ancien bus.async_listen_exact n'existe pas dans HA 2026.12)
             entry.async_on_unload(
-                hass.bus.async_listen_exact(
+                async_track_state_change_event(
+                    hass,
                     self.power_sensor,
                     self._handle_power_state,
                 )
@@ -92,6 +96,7 @@ class PcRemoteCoordinator(DataUpdateCoordinator[dict]):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=pc_data.entry,
             name=f"{DOMAIN}_{pc_data.entry.entry_id}",
             update_interval=timedelta(seconds=interval),
         )

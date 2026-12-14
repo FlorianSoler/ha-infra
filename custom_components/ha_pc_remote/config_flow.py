@@ -38,9 +38,7 @@ def _base_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             ): selector.TextSelector(),
             vol.Required(
                 CONF_HOST, default=defaults.get(CONF_HOST, "")
-            ): selector.TextSelector(
-                selector.TextSelectorConfig(autofocus=True)
-            ),
+            ): selector.TextSelector(),
             vol.Required(
                 CONF_MAC, default=defaults.get(CONF_MAC, "")
             ): selector.TextSelector(),
