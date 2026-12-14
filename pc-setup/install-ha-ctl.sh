@@ -12,7 +12,7 @@
 # Ce script :
 #   1. crée l'utilisateur système ha-ctl (sans privilèges)
 #   2. installe le wrapper ha-ctl-cmd (liste blanche stricte) et status.py
-#   3. installe une règle sudoers EXACTE (shutdown -h now, rien d'autre)
+#   3. installe une règle sudoers EXACTE (systemctl poweroff, rien d'autre)
 #   4. écrit authorized_keys avec options restrictives + command= forcé
 #   5. (option) durcit sshd_config via un bloc Match en fin de fichier
 #
@@ -94,18 +94,21 @@ if ! command -v sudo >/dev/null 2>&1; then
     fi
 fi
 
-SHUTDOWN_BIN="$(command -v shutdown || true)"
-[[ -n "$SHUTDOWN_BIN" ]] || die "shutdown introuvable."
-SHUTDOWN_BIN="$(readlink -f "$SHUTDOWN_BIN")"
+# Voie canonique systemd : 'systemctl poweroff' (équivalent de shutdown -h now).
+# On évite volontairement le binaire 'shutdown' : sur Debian/Proxmox c'est un
+# lien vers systemctl dont le chemin résolu (readlink -f) ne correspond pas à
+# la commande invoquée par le wrapper — la règle NOPASSWD ne matcherait jamais.
+SYSTEMCTL_BIN="/usr/bin/systemctl"
+[[ -x "$SYSTEMCTL_BIN" ]] || die "systemctl introuvable en $SYSTEMCTL_BIN (système sans systemd non géré)."
 
 cat > /etc/sudoers.d/ha-ctl <<EOF
 # Compte de service Home Assistant — autorisation EXACTE, aucun argument libre.
 # Règle générée par ha-infra/install-ha-ctl.sh
-ha-ctl ALL=(root) NOPASSWD: $SHUTDOWN_BIN -h now
+ha-ctl ALL=(root) NOPASSWD: $SYSTEMCTL_BIN poweroff
 EOF
 chmod 440 /etc/sudoers.d/ha-ctl
 visudo -cf /etc/sudoers.d/ha-ctl || { rm -f /etc/sudoers.d/ha-ctl; die "sudoers invalide, annulé."; }
-log "sudoers installé : uniquement '$SHUTDOWN_BIN -h now'."
+log "sudoers installé : uniquement '$SYSTEMCTL_BIN poweroff'."
 
 # --- 4. authorized_keys restrictif ------------------------------------------
 OPTIONS="command=\"$WRAPPER\",no-pty,no-agent-forwarding,no-X11-forwarding,no-port-forwarding,restrict"

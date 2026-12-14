@@ -29,8 +29,11 @@ case "$cmd" in
         exec /usr/local/lib/ha-ctl/status.py
         ;;
     shutdown)
-        log "shutdown demandé — exécution de /usr/sbin/shutdown -h now"
-        exec /usr/bin/sudo /usr/sbin/shutdown -h now
+        # systemctl poweroff : voie canonique systemd. Évite les pièges des
+        # liens de compatibilité (shutdown -> systemctl) dont le chemin résolu
+        # et les arguments (-h now) ne correspondraient pas à la règle sudoers.
+        log "shutdown demandé — exécution de /usr/bin/systemctl poweroff"
+        exec /usr/bin/sudo /usr/bin/systemctl poweroff
         ;;
     *)
         log "REFUS : commande non autorisée -> [$original]"

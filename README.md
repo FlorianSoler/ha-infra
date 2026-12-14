@@ -32,7 +32,7 @@ Le PC n'expose **qu'un compte ultra-restreint** à HA :
 | Authentification | **clé ed25519 dédiée à HA**, une par PC, privée stockée uniquement côté HA |
 | `authorized_keys` | `command="/usr/local/sbin/ha-ctl-cmd"` forcé + `no-pty`, `no-agent-forwarding`, `no-X11-forwarding`, `no-port-forwarding`, `restrict` (+ option `from="<IP HA>"`) |
 | Wrapper | n'accepte que **2 commandes** : `status` (métriques lecture seule) et `shutdown`. Tout le reste est refusé **et journalisé** (`logger`, visible dans `journalctl -t ha-ctl-cmd`) |
-| sudo | **une seule ligne exacte** : `ha-ctl ALL=(root) NOPASSWD: /usr/sbin/shutdown -h now`. Aucun argument libre, aucun autre binaire |
+| sudo | **une seule ligne exacte** : `ha-ctl ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff`. Aucun argument libre, aucun autre binaire |
 | sshd | bloc `Match User ha-ctl` en fin de `sshd_config` : pas de forwarding, pas de tunnel, pas de mot de passe, `MaxAuthTries 3` |
 | Shell | jamais de PTY, commande forcée → **impossible d'obtenir un shell** |
 
@@ -179,7 +179,7 @@ Dupliquez la carte par PC en remplaçant `pc_bureau` par le slug de l'appareil.
 |---|---|
 | WOL ne réveille pas | BIOS (Wake on LAN / ErP), `ethtool <iface>` → `Wake-on: g`, réseau Docker bridge (§3.2) |
 | `status` échoue | clé correcte ? `ha-ctl` autorisé ? wrapper en place ? `journalctl -t ha-ctl-cmd` |
-| `shutdown` ne fait rien | vérifiez la ligne sudoers : `sudo -l -U ha-ctl` ne doit montrer que `/usr/sbin/shutdown -h now` |
+| `shutdown` ne fait rien | vérifiez la ligne sudoers : `sudo -l -U ha-ctl` ne doit montrer que `/usr/bin/systemctl poweroff` |
 | GPU absent | NVIDIA → `nvidia-smi` installé ? AMD → `/sys/class/drm/*/device/gpu_busy_percent` ? |
 | Puissance = — | ni prise configurée ni batterie détectée (PC de bureau sans batterie) |
 | Entités « indisponibles » | PC éteint → normal (sonde TCP hors service) |
