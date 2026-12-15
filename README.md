@@ -169,35 +169,47 @@ Vous avez une **prise Zigbee/MQTT OpenBeken**. Deux cas :
 
 ---
 
-## 5. Carte dashboard (une seule ligne par PC)
+## 5. Carte dashboard « dépliant » (menu d'actions au clic)
+
+Un **clic sur la carte des métriques ouvre un menu d'actions** juste dessous
+(**Allumer / Éteindre / Détails**, avec confirmation native HA) ; un second
+clic le referme. L'« Éteindre » du menu est automatiquement caché si le PC
+est déjà éteint. Toutes les actions sont du **YAML natif** (`call-service` +
+dialogue de confirmation) — aucun JavaScript dans les actions ; Button Card
+ne sert qu'à l'affichage des métriques.
 
 Deux fichiers selon votre méthode d'ajout :
 
-- **`ha/dashboards/pc_control.yaml`** — bloc complet (`views:` …) à coller
-  dans l'éditeur YAML d'un dashboard existant (remplace tout, ou collez le
-  bloc de carte sous `cards:`).
-- **`ha/dashboards/pc_control_single.yaml`** — même carte **sans le tiret
-  de liste**, pour l'éditeur « Ajouter une carte → Manuel / YAML » d'une
-  seule carte.
+- **`ha/dashboards/pc_control_single.yaml`** — pour l'éditeur « Ajouter une
+  carte → Manuel / YAML » d'une seule carte (bloc `vertical-stack`, sans
+  tiret).
+- **`ha/dashboards/pc_control.yaml`** — version dashboard YAML complet
+  (`views:` …) ; remplace tout le contenu de l'éditeur YAML, ou copiez le
+  bloc `vertical-stack` dans une liste `cards:` existante.
 
-Prérequis : **Button Card** (HACS). La carte dérive **tout** depuis une seule
-entité d'ancrage — pour ajouter un PC, dupliquez le bloc et ne changez que
-cette ligne :
+### Prérequis (une seule fois, par PC)
 
-```yaml
-entity: binary_sensor.pc_bureau_en_ligne   # ← seule modification par PC
-```
+1. **Button Card** installé via HACS.
+2. Un **basculeur** qui mémorise « menu ouvert/fermé » : Paramètres →
+   Automations et scenes → **Helpers → Créer une aide → Bascule**, avec comme
+   ID d'entité `input_boolean.<slug>_menu` (ex.
+   `input_boolean.living_room_ibn4160_menu`).
 
-(ou l'ancrage `sensor.pc_bureau_etat` — les deux fonctionnent.)
+### Pour ajouter un PC
 
-Le nom, l'état (allumé/éteint/inconnu, colorisé), CPU / RAM / Disque / GPU /
-Watts et les actions sont calculés automatiquement à partir du slug
-(`pc_bureau` → `sensor.pc_bureau_cpu`, `button.pc_bureau_allumer`, …).
+Dupliquez le bloc et changez les lignes marquées « ← idem » dans le fichier :
+l'ancre (`sensor.<slug>_etat` ou `binary_sensor.<slug>_en_ligne`), le
+basculeur (×2), les deux ID de boutons (`button.<slug>_allumer` /
+`button.<slug>_eteindre`), l'ancre du « conditional » Éteindre, et les deux
+textes de confirmation. Les métriques (nom, état colorisé, CPU/RAM/disque/
+GPU/Watts) se déduisent seules du slug.
 
 Interactions :
-- **Appui simple** → confirmation puis Wake-on-LAN (PC éteint) ou extinction
-  SSH (PC allumé). Jamais d'extinction accidentelle.
-- **Appui long** → fiche détails de l'entité (historique, attributs).
+- **Appui simple sur la carte** → ouvre/ferme le menu d'actions.
+- **Allumer / Éteindre (menu)** → dialogue de confirmation natif puis
+  Wake-on-LAN ou extinction SSH. Jamais d'extinction accidentelle.
+- **Appui long sur la carte** ou bouton **Détails** → fiche de l'entité
+  (historique, attributs).
 
 Les boutons `button.<pc>_allumer` / `button.<pc>_eteindre` existent quand
 même et restent utilisables par voix/automatisation ; l'extinction SSH reste

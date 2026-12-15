@@ -1,49 +1,39 @@
 # =====================================================================
-# Dashboard « PC » — carte « une seule ligne » par machine (button-card)
+# Dashboard « PC » — carte « dépliant », version DASHBOARD YAML COMPLET.
 #
-# PRÉREQUIS : HACS installé + frontend « Button Card » (custom:button-card)
+# Un clic sur la carte des métriques OUVRE un menu d'actions juste
+# dessous (Allumer / Éteindre / Détails) ; un second clic le referme.
+# Toutes les actions sont du YAML natif (call-service + confirmation
+# HA) — aucun JavaScript dans les actions. Button Card ne sert qu'à
+# l'affichage des métriques.
 #
 # MODE D'EMPLOI :
-#   1. Copiez ce bloc dans un dashboard Lovelace en MODE YAML
-#      (Paramètres → Tableaux de bord → ⋮ → Modifier → icône YAML).
-#   2. Pour ajouter un PC : dupliquez le bloc « CARTE PC » et changez
-#      UNE SEULE ligne — l'entité d'ancrage :
+#   - Éditeur YAML du dashboard : remplacez TOUT le contenu par ce
+#     fichier (il contient views: + cards:), ou copiez le bloc
+#     « vertical-stack » complet dans la liste « cards: » existante.
+#   - Éditeur « une seule carte » : utilisez pc_control_single.yaml
+#     (même carte, sans le tiret de liste).
 #
-#         entity: binary_sensor.pc_bureau_en_ligne
+# ── PRÉREQUIS (une seule fois, par PC) ──────────────────────────────
+# 1. Button Card installé via HACS (pour la carte des métriques).
+# 2. Créer un basculeur : Paramètres → Automations et scenes →
+#    Helpers → Créer une aide → Bascule, comme ID d'entité :
+#        input_boolean.living_room_ibn4160_menu
+#    C'est lui qui mémorise « menu ouvert / fermé ».
 #
-#      ⚠ ATTENTION :
-#      - L'ID d'entité ne contient JAMAIS de tirets : « beelink-ser5-max »
-#        devient beelink_ser5_max. Vérifiez l'ID exact dans
-#        Paramètres → Appareils et entités (ou Outils de développement → États).
-#      - L'ancrage peut être le capteur « En ligne » (suffixe _en_ligne)
-#        OU le capteur « État » (suffixe _etat) — la carte gère les deux.
-#        Jamais le nom du PC seul (ex. binary_sensor.ibn4160 : inexistant,
-#        les ID d'entites ne contiennent pas de tirets).
-#      - Éditeur « Ajouter une carte → Manuel » / YAML d'UNE carte :
-#        collez SANS le tiret initial « - » (voir pc_control_single.yaml).
-#        Éditeur YAML du dashboard entier : le tiret se met dans « cards: ».
-#      - Ne collez PAS ce bloc « views: » complet dans un dashboard qui en
-#        contient déjà un : soit remplacez TOUT le contenu de l'éditeur YAML
-#        par ce fichier, soit ne collez que le bloc de carte (depuis
-#        « - type: custom:button-card ») dans la liste « cards: » existante.
+# ── POUR AJOUTER UN PC : dupliquez le bloc « vertical-stack » et ────
+#   1. entity: sensor.living_room_ibn4160_etat   (carte métriques)
+#   2. input_boolean.living_room_ibn4160_menu   (×2 : clic + condition)
+#   3. button.living_room_ibn4160_allumer       (bouton Allumer)
+#   4. button.living_room_ibn4160_eteindre      (bouton Éteindre)
+#      + sensor.living_room_ibn4160_etat dans le « conditional » Éteindre
+#   5. Les deux textes de confirmation (nom affiché du PC).
 #
-#      Tout le reste (nom, état, CPU/RAM/disque/GPU/Watts, boutons
-#      WOL/SSH) est dérivé automatiquement du slug de cette entité
-#      (pc_bureau → sensor.pc_bureau_cpu, button.pc_bureau_allumer…).
-#
-# INTERACTIONS :
-#   • Appui simple  : PC éteint → confirmation + Wake-on-LAN ;
-#                     PC allumé → confirmation + extinction SSH.
-#   • Appui long    : fiche détails de l'entité (historique, attributs).
-#   • Les entités button.<pc>_allumer / button.<pc>_eteindre restent
-#     utilisables depuis l'assistant vocal ou la fiche plus-info.
-#
-# ENTITÉS CRÉÉES PAR L'INTÉGRATION (exemple pour un appareil « PC Bureau ») :
-#   binary_sensor.pc_bureau_en_ligne    sensor.pc_bureau_etat
-#   sensor.pc_bureau_cpu        sensor.pc_bureau_ram
-#   sensor.pc_bureau_disque     sensor.pc_bureau_gpu
-#   sensor.pc_bureau_puissance
-#   button.pc_bureau_allumer           button.pc_bureau_eteindre
+#   ⚠ Les ID d'entités ne contiennent JAMAIS de tirets :
+#     « Beelink SER5 Max » → beelink_ser5_max.
+#   ⚠ Boutons : depuis la v0.2.0 (entrées supprimées + ré-ajoutées),
+#     les ID sont button.<slug>_allumer / button.<slug>_eteindre.
+#     Avec d'anciennes entrées non migrées : _allumer_wol / _eteindre_ssh.
 # =====================================================================
 
 views:
@@ -53,123 +43,149 @@ views:
     type: masonry
     cards:
       # =============================================================
-      # CARTE PC — dupliquer ce bloc par PC, changer une seule ligne
+      # CARTE PC DÉPLIANTE — dupliquer ce bloc par PC
       # =============================================================
-      - type: custom:button-card
-        entity: binary_sensor.pc_bureau_en_ligne # ← UNIQUE ligne à changer
-        show_name: false
-        show_icon: false
-        show_state: false
-        size_type: none
-        # --- Appui : allumer (éteint) ou éteindre (allumé), avec confirmation
-        tap_action:
-          action: javascript
-          javascript: |
-            const p = variables.pc;
-            if (p.online) {
-              if (confirm(`Éteindre ${p.name} ?\n(Arrêt propre via SSH)`)) {
-                hass.callService('button', 'press', { entity_id: p.shutdown });
-              }
-            } else {
-              if (confirm(`Allumer ${p.name} ?\n(Wake-on-LAN)`)) {
-                hass.callService('button', 'press', { entity_id: p.wake });
-              }
-            }
-        # --- Appui long : fiche détails (historique, attributs)
-        hold_action:
-          action: more-info
-        styles:
-          card:
-            - border-radius: 16px
-            - padding: 16px
-            - cursor: pointer
-            - background: >
+      - type: vertical-stack
+        cards:
+          # ───────────── carte métriques (button-card) ───────────────
+          - type: custom:button-card
+            entity: sensor.living_room_ibn4160_etat # ← UNIQUE ancre
+            show_name: false
+            show_icon: false
+            show_state: false
+            size_type: none
+            # Clic = ouvre/ferme le menu d'actions (service natif, pas de JS)
+            tap_action:
+              action: call-service
+              service: input_boolean.toggle
+              service_data:
+                entity_id: input_boolean.living_room_ibn4160_menu # ← idem
+            # Appui long = fiche détails de l'entité (historique, attributs)
+            hold_action:
+              action: more-info
+            styles:
+              card:
+                - border-radius: 16px
+                - padding: 16px
+                - cursor: pointer
+                - background: >
+                    [[[
+                      const p = variables.pc;
+                      return p.online
+                        ? 'linear-gradient(160deg, rgba(46,125,50,0.30), rgba(20,20,23,0.9))'
+                        : p.known
+                          ? 'linear-gradient(160deg, rgba(66,66,66,0.25), rgba(20,20,23,0.9))'
+                          : 'linear-gradient(160deg, rgba(255,183,77,0.18), rgba(20,20,23,0.9))';
+                    ]]]
+            variables:
+              # Tout est dérivé de l'entité d'ancrage : slug, nom, entités sœurs.
+              # L'ancrage peut être binary_sensor.<slug>_en_ligne OU sensor.<slug>_etat.
+              pc: |
+                [[[
+                  const id = entity.entity_id.split('.')[1];
+                  const slug = id.replace(/_(en_ligne|etat)$/, '');
+                  const st = hass.states[entity.entity_id] || {};
+                  const raw = entity.state;
+                  const online = raw === 'on' || raw === 'allume';
+                  const known = raw !== 'unknown' && raw !== 'unavailable'
+                    && raw !== 'inconnu';
+                  const get = (suffix) => {
+                    const x = hass.states[`sensor.${slug}_${suffix}`];
+                    if (!x || x.state === 'unavailable' || x.state === 'unknown') {
+                      return null;
+                    }
+                    return x;
+                  };
+                  return {
+                    slug,
+                    name: st.attributes.device_name
+                      || String(st.attributes.friendly_name || '')
+                            .replace(/\s+(en ligne|état|etat)$/i, '')
+                      || slug,
+                    host: st.attributes.host || '',
+                    online,
+                    known,
+                    stateTxt: online ? 'Allumé' : (known ? 'Éteint' : 'Inconnu'),
+                    dot: online ? '#66bb6a' : (known ? '#9e9e9e' : '#ffb74d'),
+                    cpu: get('cpu'),
+                    ram: get('ram'),
+                    disk: get('disque'),
+                    gpu: get('gpu'),
+                    power: get('puissance'),
+                  };
+                ]]]
+            custom_fields:
+              main: |
                 [[[
                   const p = variables.pc;
-                  return p.online
-                    ? 'linear-gradient(160deg, rgba(46,125,50,0.30), rgba(20,20,23,0.9))'
-                    : p.known
-                      ? 'linear-gradient(160deg, rgba(66,66,66,0.25), rgba(20,20,23,0.9))'
-                      : 'linear-gradient(160deg, rgba(255,183,77,0.18), rgba(20,20,23,0.9))';
+                  const val = (s, unit) => (s ? `${s.state}${unit}` : '—');
+                  const chip = (label, value) => `
+                    <div style="background:rgba(255,255,255,0.05);border-radius:10px;padding:8px 4px">
+                      <div style="font-size:11px;opacity:0.7">${label}</div>
+                      <div style="font-size:15px;font-weight:600">${value}</div>
+                    </div>`;
+                  return `
+                    <div style="display:flex;align-items:center;gap:10px">
+                      <ha-icon icon="mdi:desktop-tower"
+                        style="color:${p.dot};width:32px;height:32px;--mdc-icon-size:32px"></ha-icon>
+                      <div style="flex:1;min-width:0">
+                        <div style="font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name}</div>
+                        <div style="font-size:12px;color:${p.dot}">● ${p.stateTxt}</div>
+                      </div>
+                      ${p.host ? `<div style="font-size:11px;opacity:0.5">${p.host}</div>` : ''}
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px;text-align:center">
+                      ${chip('CPU', val(p.cpu, '%'))}
+                      ${chip('RAM', val(p.ram, '%'))}
+                      ${chip('Disque', val(p.disk, '%'))}
+                      ${chip('GPU', val(p.gpu, '%'))}
+                      ${chip('Watts', val(p.power, ' W'))}
+                    </div>
+                    <div style="margin-top:10px;font-size:10px;opacity:0.45;text-align:center">
+                      Appui : menu d'actions &nbsp;·&nbsp; Maintien : détails
+                    </div>`;
                 ]]]
-        variables:
-          # Tout est dérivé de l'entité d'ancrage : slug, nom, entités sœurs.
-          # L'ancrage peut être binary_sensor.<slug>_en_ligne OU sensor.<slug>_etat.
-          pc: |
-            [[[
-              const id = entity.entity_id.split('.')[1];
-              const slug = id.replace(/_(en_ligne|etat)$/, '');
-              const st = hass.states[entity.entity_id] || {};
-              const raw = entity.state;
-              const online = raw === 'on' || raw === 'allume';
-              const known = raw !== 'unknown' && raw !== 'unavailable'
-                && raw !== 'inconnu';
-              const get = (suffix) => {
-                const x = hass.states[`sensor.${slug}_${suffix}`];
-                if (!x || x.state === 'unavailable' || x.state === 'unknown') {
-                  return null;
-                }
-                return x;
-              };
-              const pick = (...candidates) =>
-                candidates.find((id) => hass.states[id]) || candidates[0];
-              return {
-                slug,
-                name: st.attributes.device_name
-                  || String(st.attributes.friendly_name || '')
-                        .replace(/\s+(en ligne|état|etat)$/i, '')
-                  || slug,
-                host: st.attributes.host || '',
-                online,
-                known,
-                stateTxt: online ? 'Allumé' : (known ? 'Éteint' : 'Inconnu'),
-                dot: online ? '#66bb6a' : (known ? '#9e9e9e' : '#ffb74d'),
-                // v0.2.0 : « Allumer » / « Éteindre » ; fallback sur les
-                // anciens ID « _allumer_wol » / « _eteindre_ssh » avant
-                // migration (suppression + ré-ajout des entrées).
-                wake: pick(
-                  `button.${slug}_allumer`,
-                  `button.${slug}_allumer_wol`
-                ),
-                shutdown: pick(
-                  `button.${slug}_eteindre`,
-                  `button.${slug}_eteindre_ssh`
-                ),
-                cpu: get('cpu'),
-                ram: get('ram'),
-                disk: get('disque'),
-                gpu: get('gpu'),
-                power: get('puissance'),
-              };
-            ]]]
-        custom_fields:
-          main: |
-            [[[
-              const p = variables.pc;
-              const val = (s, unit) => (s ? `${s.state}${unit}` : '—');
-              const chip = (label, value) => `
-                <div style="background:rgba(255,255,255,0.05);border-radius:10px;padding:8px 4px">
-                  <div style="font-size:11px;opacity:0.7">${label}</div>
-                  <div style="font-size:15px;font-weight:600">${value}</div>
-                </div>`;
-              return `
-                <div style="display:flex;align-items:center;gap:10px">
-                  <ha-icon icon="mdi:desktop-tower"
-                    style="color:${p.dot};width:32px;height:32px;--mdc-icon-size:32px"></ha-icon>
-                  <div style="flex:1;min-width:0">
-                    <div style="font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name}</div>
-                    <div style="font-size:12px;color:${p.dot}">● ${p.stateTxt}</div>
-                  </div>
-                  ${p.host ? `<div style="font-size:11px;opacity:0.5">${p.host}</div>` : ''}
-                </div>
-                <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px;text-align:center">
-                  ${chip('CPU', val(p.cpu, '%'))}
-                  ${chip('RAM', val(p.ram, '%'))}
-                  ${chip('Disque', val(p.disk, '%'))}
-                  ${chip('GPU', val(p.gpu, '%'))}
-                  ${chip('Watts', val(p.power, ' W'))}
-                </div>
-                <div style="margin-top:10px;font-size:10px;opacity:0.45;text-align:center">
-                  Appui : allumer / éteindre &nbsp;·&nbsp; Maintien : détails
-                </div>`;
-            ]]]
+
+          # ───────────── menu d'actions (YAML natif) ──────────────────
+          - type: conditional
+            conditions:
+              - condition: state
+                entity_id: input_boolean.living_room_ibn4160_menu # ← idem
+                state: "on"
+            card:
+              type: horizontal-stack
+              cards:
+                # ── Allumer (Wake-on-LAN) ──
+                - type: button
+                  name: Allumer
+                  icon: mdi:power
+                  tap_action:
+                    action: call-service
+                    service: button.press
+                    target:
+                      entity_id: button.living_room_ibn4160_allumer # ← idem
+                    confirmation:
+                      text: "Allumer IBN4160 ? (Wake-on-LAN)"
+                # ── Éteindre (SSH) — caché si le PC est déjà éteint ──
+                - type: conditional
+                  conditions:
+                    - condition: state
+                      entity_id: sensor.living_room_ibn4160_etat # ← idem (ancre)
+                      state: "allume"
+                  card:
+                    type: button
+                    name: Éteindre
+                    icon: mdi:power-off
+                    tap_action:
+                      action: call-service
+                      service: button.press
+                      target:
+                        entity_id: button.living_room_ibn4160_eteindre # ← idem
+                      confirmation:
+                        text: "Éteindre IBN4160 ? (arrêt propre via SSH)"
+                # ── Fiche détails (historique, attributs) ──
+                - type: button
+                  name: Détails
+                  icon: mdi:information-outline
+                  entity: sensor.living_room_ibn4160_etat # ← idem (ancre)
+                  # appui par défaut = fiche détails de l'entité
