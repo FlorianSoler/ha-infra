@@ -11,6 +11,17 @@
 #
 #         entity: binary_sensor.pc_bureau_en_ligne
 #
+#      ⚠ ATTENTION :
+#      - L'ID d'entité ne contient JAMAIS de tirets : « beelink-ser5-max »
+#        devient beelink_ser5_max. Vérifiez l'ID exact dans
+#        Paramètres → Appareils et entités (ou Outils de développement → États).
+#      - L'ancrage doit être le capteur « En ligne » (suffixe _en_ligne),
+#        pas le nom du PC.
+#      - Ne collez PAS ce bloc « views: » complet dans un dashboard qui en
+#        contient déjà un : soit remplacez TOUT le contenu de l'éditeur YAML
+#        par ce fichier, soit ne collez que le bloc de carte (depuis
+#        « - type: custom:button-card ») dans la liste « cards: » existante.
+#
 #      Tout le reste (nom, état, CPU/RAM/disque/GPU/Watts, boutons
 #      WOL/SSH) est dérivé automatiquement du slug de cette entité
 #      (pc_bureau → sensor.pc_bureau_cpu, button.pc_bureau_allumer_wol…).
