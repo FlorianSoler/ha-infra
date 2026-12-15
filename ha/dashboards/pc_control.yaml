@@ -15,8 +15,13 @@
 #      - L'ID d'entité ne contient JAMAIS de tirets : « beelink-ser5-max »
 #        devient beelink_ser5_max. Vérifiez l'ID exact dans
 #        Paramètres → Appareils et entités (ou Outils de développement → États).
-#      - L'ancrage doit être le capteur « En ligne » (suffixe _en_ligne),
-#        pas le nom du PC.
+#      - L'ancrage peut être le capteur « En ligne » (suffixe _en_ligne)
+#        OU le capteur « État » (suffixe _etat) — la carte gère les deux.
+#        Jamais le nom du PC seul (ex. binary_sensor.ibn4160 : inexistant,
+#        les ID d'entites ne contiennent pas de tirets).
+#      - Éditeur « Ajouter une carte → Manuel » / YAML d'UNE carte :
+#        collez SANS le tiret initial « - » (voir pc_control_single.yaml).
+#        Éditeur YAML du dashboard entier : le tiret se met dans « cards: ».
 #      - Ne collez PAS ce bloc « views: » complet dans un dashboard qui en
 #        contient déjà un : soit remplacez TOUT le contenu de l'éditeur YAML
 #        par ce fichier, soit ne collez que le bloc de carte (depuis
@@ -80,21 +85,25 @@ views:
             - cursor: pointer
             - background: >
                 [[[
-                  const online = entity.state === 'on';
-                  const known = entity.state !== 'unknown' && entity.state !== 'unavailable';
-                  return online
+                  const p = variables.pc;
+                  return p.online
                     ? 'linear-gradient(160deg, rgba(46,125,50,0.30), rgba(20,20,23,0.9))'
-                    : known
+                    : p.known
                       ? 'linear-gradient(160deg, rgba(66,66,66,0.25), rgba(20,20,23,0.9))'
                       : 'linear-gradient(160deg, rgba(255,183,77,0.18), rgba(20,20,23,0.9))';
                 ]]]
         variables:
           # Tout est dérivé de l'entité d'ancrage : slug, nom, entités sœurs.
+          # L'ancrage peut être binary_sensor.<slug>_en_ligne OU sensor.<slug>_etat.
           pc: |
             [[[
               const id = entity.entity_id.split('.')[1];
-              const slug = id.replace(/_en_ligne$/, '');
+              const slug = id.replace(/_(en_ligne|etat)$/, '');
               const st = hass.states[entity.entity_id] || {};
+              const raw = entity.state;
+              const online = raw === 'on' || raw === 'allume';
+              const known = raw !== 'unknown' && raw !== 'unavailable'
+                && raw !== 'inconnu';
               const get = (suffix) => {
                 const x = hass.states[`sensor.${slug}_${suffix}`];
                 if (!x || x.state === 'unavailable' || x.state === 'unknown') {
@@ -106,10 +115,13 @@ views:
                 slug,
                 name: st.attributes.device_name
                   || String(st.attributes.friendly_name || '')
-                        .replace(/\s+en ligne$/i, '')
+                        .replace(/\s+(en ligne|état|etat)$/i, '')
                   || slug,
                 host: st.attributes.host || '',
-                online: entity.state === 'on',
+                online,
+                known,
+                stateTxt: online ? 'Allumé' : (known ? 'Éteint' : 'Inconnu'),
+                dot: online ? '#66bb6a' : (known ? '#9e9e9e' : '#ffb74d'),
                 wake: `button.${slug}_allumer_wol`,
                 shutdown: `button.${slug}_eteindre_ssh`,
                 cpu: get('cpu'),
@@ -123,10 +135,6 @@ views:
           main: |
             [[[
               const p = variables.pc;
-              const online = p.online;
-              const known = entity.state !== 'unknown' && entity.state !== 'unavailable';
-              const stateTxt = online ? 'Allumé' : (known ? 'Éteint' : 'Inconnu');
-              const dot = online ? '#66bb6a' : (known ? '#9e9e9e' : '#ffb74d');
               const val = (s, unit) => (s ? `${s.state}${unit}` : '—');
               const chip = (label, value) => `
                 <div style="background:rgba(255,255,255,0.05);border-radius:10px;padding:8px 4px">
@@ -136,10 +144,10 @@ views:
               return `
                 <div style="display:flex;align-items:center;gap:10px">
                   <ha-icon icon="mdi:desktop-tower"
-                    style="color:${dot};width:32px;height:32px;--mdc-icon-size:32px"></ha-icon>
+                    style="color:${p.dot};width:32px;height:32px;--mdc-icon-size:32px"></ha-icon>
                   <div style="flex:1;min-width:0">
                     <div style="font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name}</div>
-                    <div style="font-size:12px;color:${dot}">● ${stateTxt}</div>
+                    <div style="font-size:12px;color:${p.dot}">● ${p.stateTxt}</div>
                   </div>
                   ${p.host ? `<div style="font-size:11px;opacity:0.5">${p.host}</div>` : ''}
                 </div>
