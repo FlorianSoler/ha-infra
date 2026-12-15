@@ -1,23 +1,33 @@
 # =====================================================================
-# Dashboard « PC » — carte par machine (button-card, via HACS)
+# Dashboard « PC » — carte « une seule ligne » par machine (button-card)
 #
 # PRÉREQUIS : HACS installé + frontend « Button Card » (custom:button-card)
 #
 # MODE D'EMPLOI :
 #   1. Copiez ce bloc dans un dashboard Lovelace en MODE YAML
-#      (Profil utilisateur → Notes take control… sinon : Paramètres →
-#       Tableaux de bord → ⋮ → Modifier → icône YAML en haut à droite).
-#   2. Pour chaque PC, dupliquez la carte « PC BUREAU » et remplacez
-#      « pc_bureau » par le slug de votre appareil (visible dans
-#       Paramètres → Appareils → PC → ID de l'entrée, ex. pc_media).
+#      (Paramètres → Tableaux de bord → ⋮ → Modifier → icône YAML).
+#   2. Pour ajouter un PC : dupliquez le bloc « CARTE PC » et changez
+#      UNE SEULE ligne — l'entité d'ancrage :
+#
+#         entity: binary_sensor.pc_bureau_en_ligne
+#
+#      Tout le reste (nom, état, CPU/RAM/disque/GPU/Watts, boutons
+#      WOL/SSH) est dérivé automatiquement du slug de cette entité
+#      (pc_bureau → sensor.pc_bureau_cpu, button.pc_bureau_allumer_wol…).
+#
+# INTERACTIONS :
+#   • Appui simple  : PC éteint → confirmation + Wake-on-LAN ;
+#                     PC allumé → confirmation + extinction SSH.
+#   • Appui long    : fiche détails de l'entité (historique, attributs).
+#   • Les entités button.<pc>_allumer_wol / _eteindre_ssh restent
+#     utilisables depuis l'assistant vocal ou la fiche plus-info.
 #
 # ENTITÉS CRÉÉES PAR L'INTÉGRATION (exemple pour un appareil « PC Bureau ») :
-#   binary_sensor.pc_bureau_en_ligne
+#   binary_sensor.pc_bureau_en_ligne    sensor.pc_bureau_etat
 #   sensor.pc_bureau_cpu        sensor.pc_bureau_ram
 #   sensor.pc_bureau_disque     sensor.pc_bureau_gpu
 #   sensor.pc_bureau_puissance
-#   button.pc_bureau_allumer_wol
-#   button.pc_bureau_eteindre_ssh
+#   button.pc_bureau_allumer_wol       button.pc_bureau_eteindre_ssh
 # =====================================================================
 
 views:
@@ -27,252 +37,109 @@ views:
     type: masonry
     cards:
       # =============================================================
-      # CARTE PC BUREAU — dupliquer et renommer les entités par PC
+      # CARTE PC — dupliquer ce bloc par PC, changer une seule ligne
       # =============================================================
       - type: custom:button-card
-        entity: binary_sensor.pc_bureau_en_ligne
-        name: PC Bureau
-        icon: mdi:desktop-tower
+        entity: binary_sensor.pc_bureau_en_ligne # ← UNIQUE ligne à changer
+        show_name: false
+        show_icon: false
         show_state: false
         size_type: none
-        layout: name
+        # --- Appui : allumer (éteint) ou éteindre (allumé), avec confirmation
+        tap_action:
+          action: javascript
+          javascript: |
+            const p = variables.pc;
+            if (p.online) {
+              if (confirm(`Éteindre ${p.name} ?\n(Arrêt propre via SSH)`)) {
+                hass.callService('button', 'press', { entity_id: p.shutdown });
+              }
+            } else {
+              if (confirm(`Allumer ${p.name} ?\n(Wake-on-LAN)`)) {
+                hass.callService('button', 'press', { entity_id: p.wake });
+              }
+            }
+        # --- Appui long : fiche détails (historique, attributs)
+        hold_action:
+          action: more-info
         styles:
           card:
             - border-radius: 16px
             - padding: 16px
+            - cursor: pointer
             - background: >
                 [[[
-                  return entity.state === 'on'
+                  const online = entity.state === 'on';
+                  const known = entity.state !== 'unknown' && entity.state !== 'unavailable';
+                  return online
                     ? 'linear-gradient(160deg, rgba(46,125,50,0.30), rgba(20,20,23,0.9))'
-                    : 'linear-gradient(160deg, rgba(66,66,66,0.25), rgba(20,20,23,0.9))';
+                    : known
+                      ? 'linear-gradient(160deg, rgba(66,66,66,0.25), rgba(20,20,23,0.9))'
+                      : 'linear-gradient(160deg, rgba(255,183,77,0.18), rgba(20,20,23,0.9))';
                 ]]]
-          grid:
-            - grid-template-areas: >
-                "icon name"
-                "etat etat"
-                "metriques metriques"
-                "actions actions"
-            - grid-template-columns: auto 1fr
-            - row-gap: 12px
-          name:
-            - font-size: 18px
-            - font-weight: 600
-            - justify-self: start
-            - align-self: center
-          icon:
-            - color: >
-                [[[
-                  return entity.state === 'on' ? '#66bb6a' : '#9e9e9e';
-                ]]]
-            - width: 34px
-            - justify-self: center
-            - align-self: center
-          custom_fields:
-            etat:
-              justify-self: start
-            metriques:
-              padding-top: 4px
-            actions:
-              padding-top: 4px
+        variables:
+          # Tout est dérivé de l'entité d'ancrage : slug, nom, entités sœurs.
+          pc: |
+            [[[
+              const id = entity.entity_id.split('.')[1];
+              const slug = id.replace(/_en_ligne$/, '');
+              const st = hass.states[entity.entity_id] || {};
+              const get = (suffix) => {
+                const x = hass.states[`sensor.${slug}_${suffix}`];
+                if (!x || x.state === 'unavailable' || x.state === 'unknown') {
+                  return null;
+                }
+                return x;
+              };
+              return {
+                slug,
+                name: st.attributes.device_name
+                  || String(st.attributes.friendly_name || '')
+                        .replace(/\s+en ligne$/i, '')
+                  || slug,
+                host: st.attributes.host || '',
+                online: entity.state === 'on',
+                wake: `button.${slug}_allumer_wol`,
+                shutdown: `button.${slug}_eteindre_ssh`,
+                cpu: get('cpu'),
+                ram: get('ram'),
+                disk: get('disque'),
+                gpu: get('gpu'),
+                power: get('puissance'),
+              };
+            ]]]
         custom_fields:
-          etat:
-            card:
-              type: custom:button-card
-              entity: binary_sensor.pc_bureau_en_ligne
-              show_state: true
-              show_name: false
-              show_icon: false
-              size_type: none
-              styles:
-                card:
-                  - background: none
-                  - padding: 0
-                state:
-                  - font-size: 13px
-                  - color: >
-                      [[[
-                        return entity.state === 'on' ? '#66bb6a' : '#9e9e9e';
-                      ]]]
-              state:
-                - value: "on"
-                  state_display: "● Allumé"
-                - value: "off"
-                  state_display: "● Éteint"
-                - value: "unknown"
-                  state_display: "● Inconnu"
-          metriques:
-            card:
-              type: grid
-              columns: 5
-              square: false
-              cards:
-                - type: custom:button-card
-                  entity: sensor.pc_bureau_cpu
-                  name: CPU
-                  show_state: true
-                  show_unit: true
-                  size_type: none
-                  layout: name_state
-                  styles:
-                    card:
-                      - background: rgba(255,255,255,0.05)
-                      - border-radius: 10px
-                      - padding: 8px 4px
-                    name:
-                      - font-size: 11px
-                      - opacity: 0.7
-                    state:
-                      - font-size: 15px
-                      - font-weight: 600
-                  state_display: >
-                    [[[
-                      return (entity.state === 'unavailable' || entity.state === 'unknown')
-                        ? '—' : entity.state;
-                    ]]]
-                - type: custom:button-card
-                  entity: sensor.pc_bureau_ram
-                  name: RAM
-                  show_state: true
-                  show_unit: true
-                  size_type: none
-                  layout: name_state
-                  styles:
-                    card:
-                      - background: rgba(255,255,255,0.05)
-                      - border-radius: 10px
-                      - padding: 8px 4px
-                    name:
-                      - font-size: 11px
-                      - opacity: 0.7
-                    state:
-                      - font-size: 15px
-                      - font-weight: 600
-                  state_display: >
-                    [[[
-                      return (entity.state === 'unavailable' || entity.state === 'unknown')
-                        ? '—' : entity.state;
-                    ]]]
-                - type: custom:button-card
-                  entity: sensor.pc_bureau_disque
-                  name: Disque
-                  show_state: true
-                  show_unit: true
-                  size_type: none
-                  layout: name_state
-                  styles:
-                    card:
-                      - background: rgba(255,255,255,0.05)
-                      - border-radius: 10px
-                      - padding: 8px 4px
-                    name:
-                      - font-size: 11px
-                      - opacity: 0.7
-                    state:
-                      - font-size: 15px
-                      - font-weight: 600
-                  state_display: >
-                    [[[
-                      return (entity.state === 'unavailable' || entity.state === 'unknown')
-                        ? '—' : entity.state;
-                    ]]]
-                - type: custom:button-card
-                  entity: sensor.pc_bureau_gpu
-                  name: GPU
-                  show_state: true
-                  show_unit: true
-                  size_type: none
-                  layout: name_state
-                  styles:
-                    card:
-                      - background: rgba(255,255,255,0.05)
-                      - border-radius: 10px
-                      - padding: 8px 4px
-                    name:
-                      - font-size: 11px
-                      - opacity: 0.7
-                    state:
-                      - font-size: 15px
-                      - font-weight: 600
-                  state_display: >
-                    [[[
-                      return (entity.state === 'unavailable' || entity.state === 'unknown')
-                        ? '—' : entity.state;
-                    ]]]
-                - type: custom:button-card
-                  entity: sensor.pc_bureau_puissance
-                  name: Watts
-                  show_state: true
-                  show_unit: true
-                  size_type: none
-                  layout: name_state
-                  styles:
-                    card:
-                      - background: rgba(255,255,255,0.05)
-                      - border-radius: 10px
-                      - padding: 8px 4px
-                    name:
-                      - font-size: 11px
-                      - opacity: 0.7
-                    state:
-                      - font-size: 15px
-                      - font-weight: 600
-                  state_display: >
-                    [[[
-                      return (entity.state === 'unavailable' || entity.state === 'unknown')
-                        ? '—' : entity.state;
-                    ]]]
-          actions:
-            card:
-              type: horizontal-stack
-              cards:
-                # --- BOUTON ALLUMER (Wake-on-LAN) ---
-                - type: custom:button-card
-                  name: Allumer
-                  icon: mdi:power
-                  show_state: false
-                  size_type: none
-                  layout: icon_name
-                  styles:
-                    card:
-                      - background: rgba(102,187,106,0.15)
-                      - border-radius: 10px
-                      - padding: 10px
-                    icon:
-                      - color: "#66bb6a"
-                    name:
-                      - font-size: 13px
-                  tap_action:
-                    action: call-service
-                    service: button.press
-                    target:
-                      entity_id: button.pc_bureau_allumer_wol
-                    confirmation:
-                      text: "Envoyer le Wake-on-LAN à PC Bureau ?"
-                # --- BOUTON ÉTEINDRE (SSH, avec confirmation) ---
-                - type: custom:button-card
-                  name: Éteindre
-                  icon: mdi:power-off
-                  show_state: false
-                  size_type: none
-                  layout: icon_name
-                  styles:
-                    card:
-                      - background: rgba(229,115,115,0.15)
-                      - border-radius: 10px
-                      - padding: 10px
-                    icon:
-                      - color: "#ef5350"
-                    name:
-                      - font-size: 13px
-                  tap_action:
-                    action: call-service
-                    service: button.press
-                    target:
-                      entity_id: button.pc_bureau_eteindre_ssh
-                    confirmation:
-                      text: >-
-                        Confirmer l'extinction de PC Bureau ?
-                        (arrêt propre via SSH)
-                      # Le bouton « Éteindre » n'est disponible que si le PC
-                      # est en ligne (géré par l'intégration) : sinon le
-                      # service échoue proprement.
+          main: |
+            [[[
+              const p = variables.pc;
+              const online = p.online;
+              const known = entity.state !== 'unknown' && entity.state !== 'unavailable';
+              const stateTxt = online ? 'Allumé' : (known ? 'Éteint' : 'Inconnu');
+              const dot = online ? '#66bb6a' : (known ? '#9e9e9e' : '#ffb74d');
+              const val = (s, unit) => (s ? `${s.state}${unit}` : '—');
+              const chip = (label, value) => `
+                <div style="background:rgba(255,255,255,0.05);border-radius:10px;padding:8px 4px">
+                  <div style="font-size:11px;opacity:0.7">${label}</div>
+                  <div style="font-size:15px;font-weight:600">${value}</div>
+                </div>`;
+              return `
+                <div style="display:flex;align-items:center;gap:10px">
+                  <ha-icon icon="mdi:desktop-tower"
+                    style="color:${dot};width:32px;height:32px;--mdc-icon-size:32px"></ha-icon>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name}</div>
+                    <div style="font-size:12px;color:${dot}">● ${stateTxt}</div>
+                  </div>
+                  ${p.host ? `<div style="font-size:11px;opacity:0.5">${p.host}</div>` : ''}
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px;text-align:center">
+                  ${chip('CPU', val(p.cpu, '%'))}
+                  ${chip('RAM', val(p.ram, '%'))}
+                  ${chip('Disque', val(p.disk, '%'))}
+                  ${chip('GPU', val(p.gpu, '%'))}
+                  ${chip('Watts', val(p.power, ' W'))}
+                </div>
+                <div style="margin-top:10px;font-size:10px;opacity:0.45;text-align:center">
+                  Appui : allumer / éteindre &nbsp;·&nbsp; Maintien : détails
+                </div>`;
+            ]]]

@@ -16,7 +16,7 @@ ha-infra/
 │   └── status.py              métriques lecture seule (JSON)
 ├── custom_components/
 │   └── ha_pc_remote/          intégration HA (WOL + SSH + capteurs)
-├── ha/dashboards/pc_control.yaml   carte button-card (avec confirmation)
+├── ha/dashboards/pc_control.yaml   carte button-card (1 ligne à changer par PC)
 └── keys/                      clés privées (JAMAIS dans git)
 ```
 
@@ -136,8 +136,10 @@ les chances. Le reste (SSH, sonde TCP) fonctionne quel que soit le mode réseau.
 | Capteur de puissance | optionnel — voir §4 |
 
 Entités créées (exemple « PC Bureau ») :
-`binary_sensor.pc_bureau_en_ligne`, `sensor.pc_bureau_cpu`, `…_ram`,
-`…_disque`, `…_gpu`, `…_puissance`, `button.pc_bureau_allumer_wol`,
+`binary_sensor.pc_bureau_en_ligne` (sonde connectivité),
+`sensor.pc_bureau_etat` (`allume` / `eteint` / `inconnu` — indicateur
+d'état textuel, pratique pour automations et voix), `sensor.pc_bureau_cpu`,
+`…_ram`, `…_disque`, `…_gpu`, `…_puissance`, `button.pc_bureau_allumer_wol`,
 `button.pc_bureau_eteindre_ssh`.
 
 ---
@@ -159,17 +161,29 @@ Vous avez une **prise Zigbee/MQTT OpenBeken**. Deux cas :
 
 ---
 
-## 5. Carte dashboard (avec confirmation)
+## 5. Carte dashboard (une seule ligne par PC)
 
 Voir `ha/dashboards/pc_control.yaml`. Prérequis : **Button Card** (HACS).
 
-La carte affiche : état (allumé/éteint, colorisé), **CPU / RAM / Disque / GPU /
-Watts**, et deux boutons :
-- **Allumer** → Wake-on-LAN (avec confirmation)
-- **Éteindre** → SSH shutdown, **avec boîte de confirmation** (pas d'extinction
-  accidentelle). Ce bouton est indisponible tant que le PC est éteint.
+La carte dérive **tout** depuis une seule entité d'ancrage — pour ajouter un
+PC, dupliquez le bloc et ne changez que cette ligne :
 
-Dupliquez la carte par PC en remplaçant `pc_bureau` par le slug de l'appareil.
+```yaml
+entity: binary_sensor.pc_bureau_en_ligne   # ← seule modification par PC
+```
+
+Le nom, l'état (allumé/éteint/inconnu, colorisé), CPU / RAM / Disque / GPU /
+Watts et les actions sont calculés automatiquement à partir du slug
+(`pc_bureau` → `sensor.pc_bureau_cpu`, `button.pc_bureau_allumer_wol`, …).
+
+Interactions :
+- **Appui simple** → confirmation puis Wake-on-LAN (PC éteint) ou extinction
+  SSH (PC allumé). Jamais d'extinction accidentelle.
+- **Appui long** → fiche détails de l'entité (historique, attributs).
+
+Les boutons `button.<pc>_allumer_wol` / `button.<pc>_eteindre_ssh` existent
+quand même et restent utilisables par voix/automatisation ; l'extinction SSH
+reste indisponible tant que le PC est éteint (géré par l'intégration).
 
 ---
 

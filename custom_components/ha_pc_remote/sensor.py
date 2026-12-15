@@ -1,4 +1,4 @@
-"""Capteurs : CPU, RAM, disque, GPU, puissance."""
+"""Capteurs : état, CPU, RAM, disque, GPU, puissance."""
 from __future__ import annotations
 
 from homeassistant.components.sensor import (
@@ -31,6 +31,7 @@ async def async_setup_entry(
 ) -> None:
     pc: PcRemoteData = entry.runtime_data
     entities: list[SensorEntity] = [
+        PcStateSensor(pc),
         PcCpuSensor(pc),
         PcRamSensor(pc),
         PcDiskSensor(pc),
@@ -68,6 +69,54 @@ class PcSensorBase(CoordinatorEntity, SensorEntity):
     @property
     def status(self) -> dict:
         return (self.coordinator.data or {}).get("status") or {}
+
+
+class PcStateSensor(CoordinatorEntity, SensorEntity):
+    """Indicateur d'état textuel : allumé / éteint / inconnu.
+
+    Contrairement aux capteurs de métriques, il reste disponible même PC
+    hors ligne — c'est lui qui indique l'état. Utile pour les automations,
+    les templates et la voix (« éteins le PC bureau » via un état lisible).
+    """
+
+    _attr_has_entity_name = True
+
+    def __init__(self, pc: PcRemoteData) -> None:
+        super().__init__(pc.coordinator)
+        self._pc = pc
+        self._attr_name = "État"
+        self._attr_unique_id = f"{pc.entry.entry_id}_etat"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, pc.entry.entry_id)},
+            name=pc.entry.title,
+            manufacturer="ha-infra",
+            model="PC Linux",
+        )
+
+    @property
+    def native_value(self) -> str:
+        data = self.coordinator.data
+        if not data:
+            state = "inconnu"
+        elif data.get("online"):
+            state = "allume"
+        else:
+            state = "eteint"
+        # Icône dynamique selon l'état
+        self._attr_icon = {
+            "allume": "mdi:desktop-tower",
+            "eteint": "mdi:power-standby",
+            "inconnu": "mdi:help-circle",
+        }[state]
+        return state
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        return {
+            "host": self._pc.host,
+            "mac": self._pc.mac,
+            "sonde": f"tcp:{self._pc.host}:{self._pc.ssh_port}",
+        }
 
 
 class PcCpuSensor(PcSensorBase):

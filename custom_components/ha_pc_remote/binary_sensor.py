@@ -58,6 +58,9 @@ class PcOnlineSensor(CoordinatorEntity, BinarySensorEntity):
         attrs = {
             "host": self._pc.host,
             "mac": self._pc.mac,
+            # Nom de l'appareil : la carte dashboard « une seule ligne »
+            # dérive le nom affiché depuis cette entité.
+            "device_name": self._pc.entry.title,
         }
         updated = data.get("updated")
         if updated:
