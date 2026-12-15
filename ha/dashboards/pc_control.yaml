@@ -29,13 +29,13 @@
 #
 #      Tout le reste (nom, état, CPU/RAM/disque/GPU/Watts, boutons
 #      WOL/SSH) est dérivé automatiquement du slug de cette entité
-#      (pc_bureau → sensor.pc_bureau_cpu, button.pc_bureau_allumer_wol…).
+#      (pc_bureau → sensor.pc_bureau_cpu, button.pc_bureau_allumer…).
 #
 # INTERACTIONS :
 #   • Appui simple  : PC éteint → confirmation + Wake-on-LAN ;
 #                     PC allumé → confirmation + extinction SSH.
 #   • Appui long    : fiche détails de l'entité (historique, attributs).
-#   • Les entités button.<pc>_allumer_wol / _eteindre_ssh restent
+#   • Les entités button.<pc>_allumer / button.<pc>_eteindre restent
 #     utilisables depuis l'assistant vocal ou la fiche plus-info.
 #
 # ENTITÉS CRÉÉES PAR L'INTÉGRATION (exemple pour un appareil « PC Bureau ») :
@@ -43,7 +43,7 @@
 #   sensor.pc_bureau_cpu        sensor.pc_bureau_ram
 #   sensor.pc_bureau_disque     sensor.pc_bureau_gpu
 #   sensor.pc_bureau_puissance
-#   button.pc_bureau_allumer_wol       button.pc_bureau_eteindre_ssh
+#   button.pc_bureau_allumer           button.pc_bureau_eteindre
 # =====================================================================
 
 views:
@@ -111,6 +111,8 @@ views:
                 }
                 return x;
               };
+              const pick = (...candidates) =>
+                candidates.find((id) => hass.states[id]) || candidates[0];
               return {
                 slug,
                 name: st.attributes.device_name
@@ -122,8 +124,17 @@ views:
                 known,
                 stateTxt: online ? 'Allumé' : (known ? 'Éteint' : 'Inconnu'),
                 dot: online ? '#66bb6a' : (known ? '#9e9e9e' : '#ffb74d'),
-                wake: `button.${slug}_allumer_wol`,
-                shutdown: `button.${slug}_eteindre_ssh`,
+                // v0.2.0 : « Allumer » / « Éteindre » ; fallback sur les
+                // anciens ID « _allumer_wol » / « _eteindre_ssh » avant
+                // migration (suppression + ré-ajout des entrées).
+                wake: pick(
+                  `button.${slug}_allumer`,
+                  `button.${slug}_allumer_wol`
+                ),
+                shutdown: pick(
+                  `button.${slug}_eteindre`,
+                  `button.${slug}_eteindre_ssh`
+                ),
                 cpu: get('cpu'),
                 ram: get('ram'),
                 disk: get('disque'),

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#29B6F6"/>
+      <stop offset="1" stop-color="#0277BD"/>
+</linearGradient>
+  </defs>
+  <!-- Fond arrondi style icône d'application -->
+  <rect x="16" y="16" width="480" height="480" rx="104" fill="url(#bg)"/>
+  <!-- Tour PC -->
+  <rect x="168" y="96" width="176" height="320" rx="22" fill="#FFFFFF"/>
+  <!-- Symbole power sur la facade -->
+  <path d="M 222.3 171.7 A 44 44 0 1 0 289.7 171.7" fill="none" stroke="#01579B" stroke-width="20" stroke-linecap="round"/>
+  <line x1="256" y1="138" x2="256" y2="204" stroke="#01579B" stroke-width="20" stroke-linecap="round"/>
+  <!-- Baies de lecteur -->
+  <rect x="204" y="292" width="104" height="12" rx="6" fill="#4FC3F7"/>
+  <rect x="204" y="324" width="104" height="12" rx="6" fill="#4FC3F7"/>
+  <!-- Témoin lumineux -->
+  <circle cx="256" cy="376" r="8" fill="#01579B"/>
+</svg>

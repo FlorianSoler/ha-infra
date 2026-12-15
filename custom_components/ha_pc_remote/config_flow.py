@@ -12,6 +12,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import (
+    CONF_AREA,
     CONF_HOST,
     CONF_MAC,
     CONF_NAME,
@@ -26,7 +27,18 @@ from .const import (
     DOMAIN,
 )
 
-MAC_RE = re.compile(r"^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$")
+
+def _normalize_mac(mac: str) -> str | None:
+    """Retourne la MAC en minuscules sans séparateurs, ou None si invalide.
+
+    Accepte AA:BB:CC:DD:EE:FF, aa-bb-..., aabb.ccdd.eeff... — la forme
+    normalisée sert d'identité (unique_id) : deux entrées pour le même PC
+    sont refusées même si l'IP change (DHCP) ou la casse/separateurs diffèrent.
+    """
+    cleaned = re.sub(r"[^0-9a-fA-F]", "", mac)
+    if len(cleaned) != 12:
+        return None
+    return cleaned.lower()
 
 
 def _base_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
@@ -40,11 +52,19 @@ def _base_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
         if power_default
         else vol.Optional(CONF_POWER_SENSOR)
     )
+    # Même règle pour l'Area : pas de défaut si vide.
+    area_default = defaults.get(CONF_AREA)
+    area_marker = (
+        vol.Optional(CONF_AREA, default=area_default)
+        if area_default
+        else vol.Optional(CONF_AREA)
+    )
     return vol.Schema(
         {
             vol.Optional(
                 CONF_NAME, default=defaults.get(CONF_NAME, "")
             ): selector.TextSelector(),
+            area_marker: selector.AreaSelector(),
             vol.Required(
                 CONF_HOST, default=defaults.get(CONF_HOST, "")
             ): selector.TextSelector(),
@@ -94,17 +114,22 @@ class PcRemoteConfigFlow(ConfigFlow, domain=DOMAIN):
             host = user_input[CONF_HOST].strip()
             mac = user_input[CONF_MAC].strip()
             key = user_input[CONF_SSH_KEY].strip()
+            mac_norm = _normalize_mac(mac)
 
-            if not MAC_RE.match(mac):
+            if mac_norm is None:
                 errors[CONF_MAC] = "invalid_mac"
             elif not os.path.isfile(self.hass.config.path(key)):
                 errors[CONF_SSH_KEY] = "key_not_found"
             else:
-                # Une entrée par PC (déduplique sur host+mac)
-                await self.async_set_unique_id(f"{host}|{mac.lower()}")
+                # Une entrée par PC : identité = adresse MAC normalisée
+                # (l'IP peut changer via DHCP, la MAC non).
+                await self.async_set_unique_id(mac_norm)
                 self._abort_if_unique_id_configured()
                 title = (user_input.get(CONF_NAME) or "").strip() or host
-                return self.async_create_entry(title=title, data=user_input)
+                return self.async_create_entry(
+                    title=title,
+                    data={**user_input, CONF_MAC: mac_norm},
+                )
 
         return self.async_show_form(
             step_id="user",
@@ -113,20 +138,26 @@ class PcRemoteConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_reconfigure(self, user_input: dict | None = None):
-        """Permet de modifier IP/MAC/clé d'une entrée existante."""
+        """Permet de modifier IP/MAC/clé/nom d'une entrée existante."""
         errors: dict[str, str] = {}
         entry = self._get_reconfigure_entry()
 
         if user_input is not None:
             mac = user_input[CONF_MAC].strip()
             key = user_input[CONF_SSH_KEY].strip()
-            if not MAC_RE.match(mac):
+            mac_norm = _normalize_mac(mac)
+            if mac_norm is None:
                 errors[CONF_MAC] = "invalid_mac"
             elif not os.path.isfile(self.hass.config.path(key)):
                 errors[CONF_SSH_KEY] = "key_not_found"
             else:
+                # Le titre suit le nom : c'est lui qui donne son nom à
+                # l'appareil (et donc le slug des entités).
+                title = (user_input.get(CONF_NAME) or "").strip() or entry.title
                 return self.async_update_reload_and_abort(
-                    entry, data={**entry.data, **user_input}
+                    entry,
+                    data={**entry.data, **user_input, CONF_MAC: mac_norm},
+                    title=title,
                 )
 
         return self.async_show_form(
@@ -158,8 +189,15 @@ class PcRemoteOptionsFlow(OptionsFlow):
             if power_default
             else vol.Optional(CONF_POWER_SENSOR)
         )
+        area_default = current.get(CONF_AREA)
+        area_marker = (
+            vol.Optional(CONF_AREA, default=area_default)
+            if area_default
+            else vol.Optional(CONF_AREA)
+        )
         schema = vol.Schema(
             {
+                area_marker: selector.AreaSelector(),
                 vol.Optional(
                     CONF_SCAN_INTERVAL,
                     default=current.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),

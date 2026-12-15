@@ -1,12 +1,12 @@
 {
     "domain": "ha_pc_remote",
     "name": "PC Remote (WOL + SSH)",
-    "codeowners": ["@eltaistos"],
+    "codeowners": ["@FlorianSoler"],
     "config_flow": true,
     "dependencies": [],
     "documentation": "https://github.com/eltaistos/ha-infra",
     "integration_type": "device",
     "iot_class": "local_polling",
     "requirements": ["asyncssh>=2.14.0"],
-    "version": "0.1.0"
+    "version": "0.2.0"
 }

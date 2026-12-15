@@ -45,7 +45,7 @@ class PcWakeButton(PcButtonBase):
     """Envoie un magic packet Wake-on-LAN."""
 
     def __init__(self, pc: PcRemoteData) -> None:
-        super().__init__(pc, "wake", "Allumer (WOL)", "mdi:power")
+        super().__init__(pc, "wake", "Allumer", "mdi:power")
 
     async def async_press(self) -> None:
         _LOGGER.info("WOL envoyé pour %s (%s)", self._pc.host, self._pc.mac)
@@ -56,7 +56,7 @@ class PcWakeButton(PcButtonBase):
     @property
     def available(self) -> bool:
         # Le WOL n'a de sens que si le PC est éteint, mais on le laisse
-        # utilisable dans les deux cas (sécurité : redemande une allumette).
+        # utilisable dans les deux cas (il redemande simplement un allumage).
         return True
 
 
@@ -64,7 +64,7 @@ class PcShutdownButton(PcButtonBase):
     """Éteint le PC via SSH (compte restreint ha-ctl)."""
 
     def __init__(self, pc: PcRemoteData) -> None:
-        super().__init__(pc, "shutdown", "Éteindre (SSH)", "mdi:power-off")
+        super().__init__(pc, "shutdown", "Éteindre", "mdi:power-off")
 
     async def async_press(self) -> None:
         _LOGGER.info("Shutdown demandé pour %s", self._pc.host)

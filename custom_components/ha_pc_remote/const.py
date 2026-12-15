@@ -12,6 +12,7 @@ PLATFORMS: list[Platform] = [
 ]
 
 # Clés de configuration
+CONF_AREA = "area_id"
 CONF_HOST = "host"
 CONF_NAME = "name"
 CONF_MAC = "mac"

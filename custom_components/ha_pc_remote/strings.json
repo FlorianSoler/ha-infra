@@ -6,6 +6,7 @@
                 "description": "Control a Linux PC via Wake-on-LAN and SSH (restricted ha-ctl account).",
                 "data": {
                     "name": "PC name",
+                    "area_id": "Area (optional, for grouping in the UI)",
                     "host": "IP address or hostname",
                     "mac": "MAC address (Wake-on-LAN)",
                     "ssh_user": "SSH user",
@@ -19,6 +20,7 @@
                 "title": "Reconfigure the PC",
                 "data": {
                     "name": "PC name",
+                    "area_id": "Area (optional, for grouping in the UI)",
                     "host": "IP address or hostname",
                     "mac": "MAC address (Wake-on-LAN)",
                     "ssh_user": "SSH user",
@@ -30,11 +32,11 @@
             }
         },
         "error": {
-            "invalid_mac": "Invalid MAC address (expected format: AA:BB:CC:DD:EE:FF).",
+            "invalid_mac": "Invalid MAC address (expected format: AA:BB:CC:DD:EE:FF, any separator accepted).",
             "key_not_found": "Key file not found in the HA config. Copy the private key and check the path."
         },
         "abort": {
-            "already_configured": "This PC (same IP and MAC) is already configured."
+            "already_configured": "This PC (same MAC address) is already configured."
         }
     },
     "options": {
@@ -42,6 +44,7 @@
             "init": {
                 "title": "PC options",
                 "data": {
+                    "area_id": "Area (optional, for grouping in the UI)",
                     "scan_interval": "Metrics polling interval (seconds)",
                     "power_sensor": "Power sensor (smart plug)"
                 }

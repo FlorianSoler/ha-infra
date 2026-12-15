@@ -71,6 +71,13 @@ class PcSensorBase(CoordinatorEntity, SensorEntity):
         return (self.coordinator.data or {}).get("status") or {}
 
 
+_STATE_ICONS = {
+    "allume": "mdi:desktop-tower",
+    "eteint": "mdi:power-standby",
+    "inconnu": "mdi:help-circle",
+}
+
+
 class PcStateSensor(CoordinatorEntity, SensorEntity):
     """Indicateur d'état textuel : allumé / éteint / inconnu.
 
@@ -97,18 +104,13 @@ class PcStateSensor(CoordinatorEntity, SensorEntity):
     def native_value(self) -> str:
         data = self.coordinator.data
         if not data:
-            state = "inconnu"
-        elif data.get("online"):
-            state = "allume"
-        else:
-            state = "eteint"
-        # Icône dynamique selon l'état
-        self._attr_icon = {
-            "allume": "mdi:desktop-tower",
-            "eteint": "mdi:power-standby",
-            "inconnu": "mdi:help-circle",
-        }[state]
-        return state
+            return "inconnu"
+        return "allume" if data.get("online") else "eteint"
+
+    @property
+    def icon(self) -> str:
+        # Icône dynamique selon l'état (pure : aucun état interne muté).
+        return _STATE_ICONS.get(self.native_value, "mdi:help-circle")
 
     @property
     def extra_state_attributes(self) -> dict:

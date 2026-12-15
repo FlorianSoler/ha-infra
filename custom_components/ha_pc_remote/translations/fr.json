@@ -6,6 +6,7 @@
                 "description": "Contrôle d'un PC Linux via Wake-on-LAN et SSH (compte restreint ha-ctl).",
                 "data": {
                     "name": "Nom du PC",
+                    "area_id": "Zone (optionnel, pour regrouper dans l'interface)",
                     "host": "Adresse IP ou nom d'hôte",
                     "mac": "Adresse MAC (Wake-on-LAN)",
                     "ssh_user": "Utilisateur SSH",
@@ -19,6 +20,7 @@
                 "title": "Reconfigurer le PC",
                 "data": {
                     "name": "Nom du PC",
+                    "area_id": "Zone (optionnel, pour regrouper dans l'interface)",
                     "host": "Adresse IP ou nom d'hôte",
                     "mac": "Adresse MAC (Wake-on-LAN)",
                     "ssh_user": "Utilisateur SSH",
@@ -30,11 +32,11 @@
             }
         },
         "error": {
-            "invalid_mac": "Adresse MAC invalide (format attendu : AA:BB:CC:DD:EE:FF).",
+            "invalid_mac": "Adresse MAC invalide (format attendu : AA:BB:CC:DD:EE:FF, séparateur au choix).",
             "key_not_found": "Fichier de clé introuvable dans la config HA. Copiez la clé privée et vérifiez le chemin."
         },
         "abort": {
-            "already_configured": "Ce PC (même IP et MAC) est déjà configuré."
+            "already_configured": "Ce PC (même adresse MAC) est déjà configuré."
         }
     },
     "options": {
@@ -42,6 +44,7 @@
             "init": {
                 "title": "Options du PC",
                 "data": {
+                    "area_id": "Zone (optionnel, pour regrouper dans l'interface)",
                     "scan_interval": "Intervalle de sondage des métriques (secondes)",
                     "power_sensor": "Capteur de puissance (prise connectée)"
                 }

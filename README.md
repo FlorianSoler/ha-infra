@@ -16,7 +16,9 @@ ha-infra/
 │   └── status.py              métriques lecture seule (JSON)
 ├── custom_components/
 │   └── ha_pc_remote/          intégration HA (WOL + SSH + capteurs)
-├── ha/dashboards/pc_control.yaml   carte button-card (1 ligne à changer par PC)
+├── ha/dashboards/
+│   ├── pc_control.yaml        carte button-card — dashboard YAML complet
+│   └── pc_control_single.yaml idem — éditeur « une seule carte »
 └── keys/                      clés privées (JAMAIS dans git)
 ```
 
@@ -127,20 +129,26 @@ les chances. Le reste (SSH, sonde TCP) fonctionne quel que soit le mode réseau.
 | Champ | Valeur |
 |---|---|
 | Nom du PC | ex. `PC Bureau` |
+| Zone | optionnel — range l'appareil dans une **Area** HA (ex. « Salon »). Recommandé : le lieu n'a pas besoin d'être dans le nom, les ID d'entités restent courts (`button.salon_allumer`) |
 | Adresse IP | ex. `192.168.1.50` |
-| Adresse MAC | pour le WOL (`ip link` sur le PC) |
+| Adresse MAC | pour le WOL (`ip link` sur le PC) — séparateur au choix (`:` ou `-`) |
 | Utilisateur SSH | `ha-ctl` (défaut) |
 | Port SSH | `22` |
 | Clé SSH privée | chemin **dans la config HA**, ex. `keys/pc-bureau_ed25519` |
 | Intervalle | 60 s par défaut (min 30) |
 | Capteur de puissance | optionnel — voir §4 |
 
+> L'identité d'une entrée est son **adresse MAC normalisée** : deux entrées
+> pour le même PC sont refusées même si l'IP change (DHCP) ou si le format de
+> la MAC diffère (`:` vs `-`, casse). La Zone est modifiable a posteriori via
+> **Options** de l'entrée.
+
 Entités créées (exemple « PC Bureau ») :
 `binary_sensor.pc_bureau_en_ligne` (sonde connectivité),
 `sensor.pc_bureau_etat` (`allume` / `eteint` / `inconnu` — indicateur
 d'état textuel, pratique pour automations et voix), `sensor.pc_bureau_cpu`,
-`…_ram`, `…_disque`, `…_gpu`, `…_puissance`, `button.pc_bureau_allumer_wol`,
-`button.pc_bureau_eteindre_ssh`.
+`…_ram`, `…_disque`, `…_gpu`, `…_puissance`, `button.pc_bureau_allumer`,
+`button.pc_bureau_eteindre`.
 
 ---
 
@@ -163,27 +171,37 @@ Vous avez une **prise Zigbee/MQTT OpenBeken**. Deux cas :
 
 ## 5. Carte dashboard (une seule ligne par PC)
 
-Voir `ha/dashboards/pc_control.yaml`. Prérequis : **Button Card** (HACS).
+Deux fichiers selon votre méthode d'ajout :
 
-La carte dérive **tout** depuis une seule entité d'ancrage — pour ajouter un
-PC, dupliquez le bloc et ne changez que cette ligne :
+- **`ha/dashboards/pc_control.yaml`** — bloc complet (`views:` …) à coller
+  dans l'éditeur YAML d'un dashboard existant (remplace tout, ou collez le
+  bloc de carte sous `cards:`).
+- **`ha/dashboards/pc_control_single.yaml`** — même carte **sans le tiret
+  de liste**, pour l'éditeur « Ajouter une carte → Manuel / YAML » d'une
+  seule carte.
+
+Prérequis : **Button Card** (HACS). La carte dérive **tout** depuis une seule
+entité d'ancrage — pour ajouter un PC, dupliquez le bloc et ne changez que
+cette ligne :
 
 ```yaml
 entity: binary_sensor.pc_bureau_en_ligne   # ← seule modification par PC
 ```
 
+(ou l'ancrage `sensor.pc_bureau_etat` — les deux fonctionnent.)
+
 Le nom, l'état (allumé/éteint/inconnu, colorisé), CPU / RAM / Disque / GPU /
 Watts et les actions sont calculés automatiquement à partir du slug
-(`pc_bureau` → `sensor.pc_bureau_cpu`, `button.pc_bureau_allumer_wol`, …).
+(`pc_bureau` → `sensor.pc_bureau_cpu`, `button.pc_bureau_allumer`, …).
 
 Interactions :
 - **Appui simple** → confirmation puis Wake-on-LAN (PC éteint) ou extinction
   SSH (PC allumé). Jamais d'extinction accidentelle.
 - **Appui long** → fiche détails de l'entité (historique, attributs).
 
-Les boutons `button.<pc>_allumer_wol` / `button.<pc>_eteindre_ssh` existent
-quand même et restent utilisables par voix/automatisation ; l'extinction SSH
-reste indisponible tant que le PC est éteint (géré par l'intégration).
+Les boutons `button.<pc>_allumer` / `button.<pc>_eteindre` existent quand
+même et restent utilisables par voix/automatisation ; l'extinction SSH reste
+indisponible tant que le PC est éteint (géré par l'intégration).
 
 ---
 
@@ -192,6 +210,7 @@ reste indisponible tant que le PC est éteint (géré par l'intégration).
 | Symptôme | Piste |
 |---|---|
 | WOL ne réveille pas | BIOS (Wake on LAN / ErP), `ethtool <iface>` → `Wake-on: g`, réseau Docker bridge (§3.2) |
+| LED de la carte réseau **éteinte PC hors tension** | pas d'alimentation standby → le NIC ne peut pas recevoir le magic packet. BIOS : désactiver **ErP / Deep Sleep Control** (Dell : Power → Deep Sleep), puis décharger les condensateurs (débrancher, maintenir Power 15 s) |
 | `status` échoue | clé correcte ? `ha-ctl` autorisé ? wrapper en place ? `journalctl -t ha-ctl-cmd` |
 | `shutdown` ne fait rien | vérifiez la ligne sudoers : `sudo -l -U ha-ctl` ne doit montrer que `/usr/bin/systemctl poweroff` |
 | GPU absent | NVIDIA → `nvidia-smi` installé ? AMD → `/sys/class/drm/*/device/gpu_busy_percent` ? |
@@ -204,3 +223,35 @@ Chaque commande reçue par le wrapper est journalisée :
 ```bash
 journalctl -t ha-ctl-cmd -f
 ```
+
+---
+
+## 8. Mise à niveau v0.1.x → v0.2.0
+
+Ce que change la v0.2.0 :
+
+- **Identité = MAC normalisée** (casse/séparateurs ignorés) : plus de doublon
+  si la MAC est saisie `b0:41:…` puis `B0-41-…`, et l'entrée survit à un
+  changement d'IP (DHCP).
+- **Boutons renommés** : `Allumer (WOL)` → `Allumer`, `Éteindre (SSH)` →
+  `Éteindre` → nouveaux ID `button.<pc>_allumer` / `button.<pc>_eteindre`.
+- **Champ « Zone » (Area)** optionnel dans le formulaire et les Options :
+  le lieu devient une Area HA au lieu d'être collé dans le nom du PC.
+- **Reconfigure renomme vraiment l'appareil** (le titre suivait avant le nom
+  saisi).
+- MAC acceptée avec n'importe quel séparateur (`:`, `-`, `.`).
+
+⚠️ **Les ID d'entités existants ne changent pas tout seuls** (HA les fige
+dans le registre). Deux options :
+
+1. **Propre (recommandé, vous êtes au début)** : supprimez les entrées
+   *Paramètres → Appareils et services → PC Remote*, puis ré-ajoutez chaque
+   PC → nouveaux ID (`button.ibn4160_allumer`, …) + Zone. Pensez à
+   réactualiser la carte dashboard si vous aviez codé des ID en dur (la carte
+   fournie gère déjà les deux générations d'ID).
+2. **Manuelle** : laissez les entrées, renommez chaque entité dans
+   *Paramètres → Appareils et entités → <appareil> → entité → Renommer*
+   (et l'Area dans la fiche de l'appareil).
+
+Après mise à jour du fichier : **redémarrez HA** (les composants custom ne
+sont rechargés qu'au démarrage), puis HACS proposera la v0.2.0.
